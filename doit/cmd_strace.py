@@ -136,7 +136,10 @@ def find_deps(outstream, strace_out, show_all):
 
             # ignore files out of cwd
             if not show_all:
-                if not name.startswith(cwd):
+                try:
+                    if os.path.commonpath([cwd, name]) != cwd:
+                        continue
+                except ValueError:
                     continue
 
             if 'WR' in match.group('mode'):
