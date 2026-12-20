@@ -271,6 +271,50 @@ class TestDoitCmdBase(DepfileNameMixin, unittest.TestCase):
             mycmd = self.MyCmd(task_loader=loader)
             self.assertRaises(InvalidDodoFile, mycmd.parse_execute, [])
 
+    def test_action_string_formatting_from_config(self):
+        from doit.action import CmdAction
+        members = {'task_xxx1': lambda: {'actions': []}}
+        loader = ModuleTaskLoader(members)
+
+        with patch.object(CmdAction, 'STRING_FORMAT', 'old'):
+            mycmd = self.MyCmd(
+                task_loader=loader,
+                config={'GLOBAL': {'action_string_formatting': 'new'}},
+            )
+            mycmd.parse_execute(['--db-file', self.depfile_name])
+            self.assertEqual('new', CmdAction.STRING_FORMAT)
+
+    def test_action_string_formatting_dodo_overrides_config(self):
+        from doit.action import CmdAction
+        members = {
+            'task_xxx1': lambda: {'actions': []},
+            'DOIT_CONFIG': {'action_string_formatting': 'both'},
+        }
+        loader = ModuleTaskLoader(members)
+
+        with patch.object(CmdAction, 'STRING_FORMAT', 'old'):
+            mycmd = self.MyCmd(
+                task_loader=loader,
+                config={'GLOBAL': {'action_string_formatting': 'new'}},
+            )
+            mycmd.parse_execute(['--db-file', self.depfile_name])
+            self.assertEqual('both', CmdAction.STRING_FORMAT)
+
+    def test_action_string_formatting_invalid_from_config(self):
+        from doit.action import CmdAction
+        members = {'task_xxx1': lambda: {'actions': []}}
+        loader = ModuleTaskLoader(members)
+
+        with patch.object(CmdAction, 'STRING_FORMAT', 'old'):
+            mycmd = self.MyCmd(
+                task_loader=loader,
+                config={'GLOBAL': {'action_string_formatting': 'invalid'}},
+            )
+            self.assertRaises(
+                InvalidDodoFile, mycmd.parse_execute,
+                ['--db-file', self.depfile_name],
+            )
+
     def testInvalidChecker(self):
         mycmd = self.MyCmd(task_loader=ModuleTaskLoader({}))
         params, args = CmdParse(mycmd.get_options()).parse([])

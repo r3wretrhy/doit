@@ -524,6 +524,9 @@ class DoitCmdBase(Command):
         self.loader.setup(params)
         dodo_config = self.loader.load_doit_config()
 
+        # merge non-option config values (from pyproject.toml / doit.cfg)
+        params.add_defaults(self.config_vals)
+
         # merge config values from dodo.py into params
         params.update_defaults(dodo_config)
 
