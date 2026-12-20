@@ -1,3 +1,4 @@
+import functools
 import importlib
 from importlib.metadata import entry_points
 
@@ -49,7 +50,7 @@ class PluginEntry:
             raise Exception('Plugin {} module `{}` not found.'.format(
                 self.category, module_name))
         try:
-            obj = getattr(module, obj_name)
+            obj = functools.reduce(getattr, obj_name.split('.'), module)
         except AttributeError:
             raise Exception('Plugin {}:{} module `{}` has no {}.'.format(
                 self.category, self.name, module_name, obj_name))
