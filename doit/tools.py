@@ -101,8 +101,7 @@ class timeout:
 
     def __init__(self, timeout_limit):
         if isinstance(timeout_limit, datetime.timedelta):
-            self.limit_sec = ((timeout_limit.days * 24 * 3600)
-                              + timeout_limit.seconds)
+            self.limit_sec = timeout_limit.total_seconds()
         elif isinstance(timeout_limit, int):
             self.limit_sec = timeout_limit
         else:
