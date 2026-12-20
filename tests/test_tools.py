@@ -178,6 +178,20 @@ class TestTimeout(unittest.TestCase):
         with patch.object(tools.time_module, 'time', return_value=3600 * 49):
             self.assertFalse(uptodate(t, t.values))
 
+    def test_timedelta_subsecond(self):
+        with patch.object(tools.time_module, 'time', return_value=10.0):
+            limit = datetime.timedelta(milliseconds=500)
+            uptodate = tools.timeout(limit)
+            t = task.Task("TaskX", None, uptodate=[uptodate])
+            self.assertFalse(uptodate(t, t.values))
+            t.save_extra_values()
+
+        with patch.object(tools.time_module, 'time', return_value=10.25):
+            self.assertTrue(uptodate(t, t.values))
+
+        with patch.object(tools.time_module, 'time', return_value=10.6):
+            self.assertFalse(uptodate(t, t.values))
+
 
 class TestCheckTimestampUnchanged(unittest.TestCase):
 
