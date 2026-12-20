@@ -113,3 +113,39 @@ class TestCmdStrace(DependencyFileMixin, DepfileNameMixin, unittest.TestCase):
         # fails if number of args != 1
         self.assertRaises(InvalidCommand, cmd.execute, {}, [])
         self.assertRaises(InvalidCommand, cmd.execute, {}, ['t1', 't2'])
+
+
+class TestFindDeps(unittest.TestCase):
+
+    def test_sibling_prefix_excluded_when_not_show_all(self):
+        import tempfile
+        from doit.cmd_strace import find_deps
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cwd = os.path.join(tmp, 'proj')
+            sibling = os.path.join(tmp, 'proj-other')
+            os.makedirs(cwd)
+            os.makedirs(sibling)
+            inside = os.path.join(cwd, 'in.txt')
+            outside = os.path.join(sibling, 'out.txt')
+            trace = os.path.join(tmp, 'strace.txt')
+            with open(trace, 'w') as fh:
+                fh.write('123 openat(AT_FDCWD, "%s", O_RDONLY) = 3\n' % inside)
+                fh.write('123 openat(AT_FDCWD, "%s", O_RDONLY) = 4\n' % outside)
+
+            prev_cwd = os.getcwd()
+            try:
+                os.chdir(cwd)
+                out = StringIO()
+                find_deps(out, trace, show_all=False)
+                lines = out.getvalue().splitlines()
+                self.assertIn('R %s' % inside, lines)
+                self.assertNotIn('R %s' % outside, lines)
+
+                out_all = StringIO()
+                find_deps(out_all, trace, show_all=True)
+                lines_all = out_all.getvalue().splitlines()
+                self.assertIn('R %s' % inside, lines_all)
+                self.assertIn('R %s' % outside, lines_all)
+            finally:
+                os.chdir(prev_cwd)
