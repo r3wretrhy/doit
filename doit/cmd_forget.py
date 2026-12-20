@@ -49,6 +49,10 @@ class Forget(DoitCmdBase):
             self.outstream.write(
                 "no tasks specified, pass task name, --enable-default or --all\n")
 
+        elif self.sel_tasks is None:
+            self.dep_manager.remove_all()
+            self.outstream.write("forgetting all tasks\n")
+
         # forget tasks from list
         else:
             tasks = dict([(t.name, t) for t in self.task_list])
