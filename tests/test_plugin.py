@@ -16,6 +16,12 @@ class TestPluginEntry(unittest.TestCase):
         got = pe.get()
         self.assertIs(got, Mock)
 
+    def test_get_dotted_attr(self):
+        import json as json_mod
+        pe = PluginEntry('category1', 'name1', 'json:JSONDecoder.decode')
+        got = pe.get()
+        self.assertIs(got, json_mod.JSONDecoder.decode)
+
     def test_load_error_module_not_found(self):
         pe = PluginEntry('category1', 'name1', 'i_dont:exist')
         with self.assertRaises(Exception) as cm:
