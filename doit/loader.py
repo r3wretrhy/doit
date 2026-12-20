@@ -164,11 +164,53 @@ def load_tasks(namespace, command_names=(), allow_delayed=False, args=(),
                 task.creator_params = param_def
 
 
-    def _process_gen(ref, creator_kwargs):
+    # Map arg_name to its position.
+    # Save only args that do not start with `-` (potentially task names)
+    arg_pos = {}
+    for index, term in enumerate(args):
+        if term[0] != '-':
+            arg_pos[term] = index
+
+    def _has_creator_opts(task_name):
+        return bool(
+            (task_opts and task_name in task_opts)
+            or task_name in arg_pos
+            or (config and ('task:' + task_name) in config)
+        )
+
+    def _parse_creator_kwargs(task_name, creator_params):
+        parser = TaskParse([CmdOption(opt) for opt in creator_params])
+        # Add task options from config, if present
+        if config:
+            task_stanza = 'task:' + task_name
+            if task_stanza in config:
+                parser.overwrite_defaults(config[task_stanza])
+
+        # option params passed through API
+        if task_opts and task_name in task_opts:
+            return task_opts[task_name]
+        # if relevant command line defaults are available parse those
+        if task_name in arg_pos:
+            kwargs, _ = parser.parse(args[arg_pos[task_name] + 1:])
+            return kwargs
+        kwargs, _ = parser.parse('')
+        return kwargs
+
+    def _process_gen(ref, creator_kwargs, creator_params=None, matched=False):
         """process a task creator, generating tasks"""
         gen_tasks = generate_tasks(name, ref(**creator_kwargs), ref.__doc__)
-        if hasattr(ref, '_task_creator_params'):
-            _append_params(gen_tasks, ref._task_creator_params)
+        if creator_params is not None:
+            if not matched:
+                for task in gen_tasks:
+                    if (task.subtask_of is None
+                            and task.name != name
+                            and _has_creator_opts(task.name)):
+                        new_kwargs = _parse_creator_kwargs(
+                            task.name, creator_params)
+                        gen_tasks = generate_tasks(
+                            name, ref(**new_kwargs), ref.__doc__)
+                        break
+            _append_params(gen_tasks, creator_params)
         task_list.extend(gen_tasks)
 
     def _add_delayed(tname, ref, original_delayed, kwargs):
@@ -186,47 +228,32 @@ def load_tasks(namespace, command_names=(), allow_delayed=False, args=(),
             d_task.creator_params = getattr(ref, '_task_creator_params', None)
         task_list.append(d_task)
 
-
-    # Map arg_name to its position.
-    # Save only args that do not start with `-` (potentially task names)
-    arg_pos = {}
-    for index, term in enumerate(args):
-        if term[0] != '-':
-            arg_pos[term] = index
-
     for name, ref, _ in funcs:
         delayed = getattr(ref, 'doit_create_after', None)
 
         # Parse command line arguments for task generator parameters
         creator_params = getattr(ref, '_task_creator_params', None)
         if creator_params is not None:
-            parser = TaskParse([CmdOption(opt) for opt in creator_params])
-            # Add task options from config, if present
-            if config:
-                task_stanza = 'task:' + name
-                if task_stanza in config:
-                    parser.overwrite_defaults(config[task_stanza])
-
-            # option params passed through API
-            if task_opts and name in task_opts:
-                creator_kwargs = task_opts[name]
-            # if relevant command line defaults are available parse those
-            elif name in arg_pos:
-                creator_kwargs, _ = parser.parse(args[arg_pos[name] + 1:])
-            else:
-                creator_kwargs, _ = parser.parse('')
+            matched = _has_creator_opts(name)
+            creator_kwargs = _parse_creator_kwargs(name, creator_params)
         else:
+            matched = False
             creator_kwargs = {}
 
         if not delayed:  # not a delayed task, just run creator
-            _process_gen(ref, creator_kwargs)
+            _process_gen(ref, creator_kwargs, creator_params, matched)
         elif delayed.creates:  # delayed with explicit task basename
             for tname in delayed.creates:
-                _add_delayed(tname, ref, delayed, creator_kwargs)
+                if (creator_params is not None and not matched
+                        and _has_creator_opts(tname)):
+                    t_kwargs = _parse_creator_kwargs(tname, creator_params)
+                else:
+                    t_kwargs = creator_kwargs
+                _add_delayed(tname, ref, delayed, t_kwargs)
         elif allow_delayed:  # delayed no explicit name, cmd run
             _add_delayed(name, ref, delayed, creator_kwargs)
         else:  # delayed no explicit name, cmd list (run creator)
-            _process_gen(ref, creator_kwargs)
+            _process_gen(ref, creator_kwargs, creator_params, matched)
 
     return task_list
 
