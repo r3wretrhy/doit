@@ -394,6 +394,68 @@ class TestTaskGeneratorParams(unittest.TestCase):
         self.assertEqual(task.loader.kwargs, {'fp': 'from_arg'})
         self.assertEqual(len(task.creator_params), 1)
 
+    def test_basename_args(self):
+        @task_params([{"name": "fp", "default": "default p", "long": "fp"}])
+        def task_foo(fp):
+            return {
+                'basename': 'other',
+                'actions': [],
+                'doc': fp,
+            }
+        args = ['other', '--fp=from_arg']
+        task_list = load_tasks({'task_foo': task_foo}, args=args)
+        task = task_list.pop()
+        self.assertEqual(task.name, 'other')
+        self.assertEqual(task.doc, 'from_arg')
+
+    def test_basename_subtasks_and_config(self):
+        @task_params([{"name": "fp", "default": "default p", "long": "fp"}])
+        def task_foo(fp):
+            yield {
+                'basename': 'other',
+                'name': 'sub1',
+                'actions': [],
+                'doc': fp,
+            }
+        config = {'task:other': {'fp': 'from_config'}}
+        task_list = load_tasks({'task_foo': task_foo}, args=(), config=config)
+        tasks = {t.name: t for t in task_list}
+        self.assertEqual(tasks['other:sub1'].doc, 'from_config')
+
+        task_list2 = load_tasks({'task_foo': task_foo},
+                                args=['other', '--fp=from_arg'], config=config)
+        tasks2 = {t.name: t for t in task_list2}
+        self.assertEqual(tasks2['other:sub1'].doc, 'from_arg')
+
+    def test_basename_call_api(self):
+        @task_params([{"name": "fp", "default": "default p", "long": "fp"}])
+        def task_foo(fp):
+            return {
+                'basename': 'other',
+                'actions': [],
+                'doc': fp,
+            }
+        task_list = load_tasks({'task_foo': task_foo}, args=['other'],
+                               task_opts={'other': {'fp': 'from_api'}})
+        task = task_list.pop()
+        self.assertEqual(task.name, 'other')
+        self.assertEqual(task.doc, 'from_api')
+
+    def test_delayed_creates_basename(self):
+        @create_after(creates=['other'])
+        @task_params([{"name": "fp", "default": "default p", "long": "fp"}])
+        def task_foo(fp):
+            return {
+                'basename': 'other',
+                'actions': [],
+                'doc': fp,
+            }
+        task_list = load_tasks({'task_foo': task_foo}, allow_delayed=True,
+                               args=['other', '--fp=from_arg'])
+        task = task_list.pop()
+        self.assertEqual(task.name, 'other')
+        self.assertEqual(task.loader.kwargs, {'fp': 'from_arg'})
+
     def test_dup_param(self):
         'Ensure that `params` field and @task_params definitions are prohibited'
         @task_params([{"name": "foo", "default": "decorator", "long": "foo"}])
