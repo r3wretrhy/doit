@@ -245,6 +245,14 @@ class TestCheckTimestampUnchanged(unittest.TestCase):
         check_m = tools.check_timestamp_unchanged('check_multi', 'mtime')
         self.assertNotEqual(check_a._key, check_m._key)
 
+    def test_pathlib_path(self):
+        from pathlib import Path
+        check = tools.check_timestamp_unchanged(Path(self.checked_file))
+        t = task.Task("TaskX", None, uptodate=[check])
+        self.assertFalse(check(t, t.values))
+        t.save_extra_values()
+        self.assertTrue(check(t, t.values))
+
 
 class TestLongRunning(unittest.TestCase):
     def test_success(self):

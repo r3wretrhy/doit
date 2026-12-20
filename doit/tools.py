@@ -153,7 +153,7 @@ class check_timestamp_unchanged:
         else:
             raise ValueError('time can be one of: atime, access, ctime, '
                              'status, mtime, modify (got: %r)' % time)
-        self._file_name = file_name
+        self._file_name = os.fspath(file_name)
         self._cmp_op = cmp_op
         self._key = '.'.join([self._file_name, self._timeattr])
 
