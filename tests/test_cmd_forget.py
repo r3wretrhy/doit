@@ -126,3 +126,32 @@ class TestCmdForget(DepfileNameMixin, unittest.TestCase):
             Forget, outstream=output, dep_file=self.depfile_name,
             backend='dbm', task_list=self.tasks, sel_tasks=["XXX"])
         self.assertRaises(InvalidCommand, cmd_forget._execute, False, False, False)
+
+    def testForgetNoDefaultTasks(self):
+        self._add_task_deps(self.tasks, self.depfile_name)
+        output = StringIO()
+        cmd_forget = CmdFactory(
+            Forget, outstream=output, dep_file=self.depfile_name,
+            backend='dbm', task_list=self.tasks,
+            sel_tasks=None, sel_default_tasks=True)
+        cmd_forget._execute(False, False, False)
+        got = output.getvalue().split("\n")[:-1]
+        self.assertEqual(["forgetting all tasks"], got)
+        dep = Dependency(DbmDB, self.depfile_name)
+        for task in self.tasks:
+            self.assertIsNone(dep._get(task.name, "dep"))
+
+    def testDisableDefaultNoDefaultTasks(self):
+        self._add_task_deps(self.tasks, self.depfile_name)
+        output = StringIO()
+        cmd_forget = CmdFactory(
+            Forget, outstream=output, dep_file=self.depfile_name,
+            backend='dbm', task_list=self.tasks,
+            sel_tasks=None, sel_default_tasks=True)
+        cmd_forget._execute(False, True, False)
+        got = output.getvalue().split("\n")[:-1]
+        self.assertEqual(
+            ["no tasks specified, pass task name, --enable-default or --all"], got)
+        dep = Dependency(DbmDB, self.depfile_name)
+        for task in self.tasks:
+            self.assertEqual("1", dep._get(task.name, "dep"))
